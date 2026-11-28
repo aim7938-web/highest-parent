@@ -30,7 +30,7 @@
 <div id="bar"><div class="tx"></div><button class="go" hidden></button><button class="x" aria-label="닫기">×</button></div>
 <script>
   // 학부모 앱(Apps Script) 정식 배포 주소 — parent/올리기.bat의 배포 ID와 같아야 함
-  var APP = 'https://script.google.com/macros/s/AKfycbymt5e8PiwZKELE6vOuAD6CiQi0Bs2iRqTM2X4B85SgJhj0hGZOYXd1T7zQ1RasHBhi/exec';
+  var APP = 'app.html';
   // 이 페이지 주소 — 카카오 개발자 사이트의 Redirect URI, parent/Code.js의 CFG.OUTER와 글자 하나까지 같아야 함
   var HOME = 'https://aim7938-web.github.io/highest-parent/';
   // 카카오 REST API 키 (카카오 개발자 사이트 > 앱 > 앱 키). 비어 있으면 카카오 로그인 단추가 아무 일도 안 함.
@@ -80,7 +80,7 @@
   // {highest:'need-fcm'}  이 기기의 알림 주소를 달라 → {highest:'fcm', fcm}
   var FCM = '', peer = null, peerOrigin = '';
   window.addEventListener('message', function (e) {
-    if (!/^https:\/\/[\w.-]+\.googleusercontent\.com$/.test(e.origin)) return;
+    if (e.origin !== location.origin) return;
     var d = e.data || {};
     if (d.highest === 'sess' && /^[\w.|=-]{10,600}$/.test(d.s || '')) store('hpSess', d.s);
     else if (d.highest === 'kakao') kakaoLogin();
