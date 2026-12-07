@@ -1050,12 +1050,13 @@ function renderInfo() {
         <span>${esc(e.반이름 ? `${e.반이름} ` : '')}${esc(e.내용 || '')}${e.시간 ? ` ${esc(e.시간)}` : ''}</span>
       </div>
     </li>`).join('')}</ul>` : '<p class="empty">앞으로 잡힌 일정이 없습니다.</p>';
-  $('main').innerHTML = `${spHome()}${hwWarn()}
-    ${hwCareNote()}
-    <section class="card ann-card">
+  // 학원 공지를 맨 위에 (2026-12-07 원장님), 그 아래 특강·과제 안내
+  $('main').innerHTML = `<section class="card ann-card">
       <div class="card-head"><h3>📢 학원 공지<span class="count">제목을 누르면 내용이 보입니다</span></h3></div>
       ${notices}
     </section>
+    ${spHome()}${hwWarn()}
+    ${hwCareNote()}
     ${calendarCard()}
     <section class="card">
       <div class="card-head"><h3>다가오는 일정<span class="count">오늘부터</span></h3></div>
