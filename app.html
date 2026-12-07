@@ -159,6 +159,8 @@
   .ann:not([open]) .ann-arrow::after { content: '보기 ▼'; }
   .ann[open] summary { border-bottom: 1px dashed #EBD3A0; }
   .ann .ann-body { margin: 0; padding: 10px 12px 12px; white-space: pre-wrap; font-size: 14.5px; line-height: 1.7; }
+  .ann .ann-img { display: block; padding: 4px 12px 12px; }
+  .ann .ann-img img { display: block; width: 100%; height: auto; border-radius: 8px; border: 1px solid var(--line, #DCE6E4); }
   .note-body { margin: 4px 0 0; font-size: 13px; color: var(--sub); white-space: pre-wrap; }
   .login { max-width: 420px; margin: 40px auto; }
   .who select { width: auto; padding: 2px 8px; font-size: 13px; border-radius: 8px; margin-left: 4px; }
@@ -1006,6 +1008,22 @@ function calendarCard() {
   </section>`;
 }
 
+// 공지 그림 (2026-12-07 원장님): 본문에 '[그림] https://aim7938-web.github.io/…png' 한 줄을 넣으면 그 자리에 그림.
+// 우리 공개 저장소 주소만 그림으로 띄운다. 누르면 새 창으로 크게.
+const ANN_IMG = /^\[그림\]\s*(https:\/\/aim7938-web\.github\.io\/[\w./%-]+\.(?:png|jpe?g|webp))\s*$/i;
+function annBody(text) {
+  let out = '', buf = [];
+  const flush = () => { const t = buf.join('\n').trim(); if (t) out += `<p class="ann-body">${esc(t)}</p>`; buf = []; };
+  String(text).split('\n').forEach(line => {
+    const m = line.trim().match(ANN_IMG);
+    if (!m) { buf.push(line); return; }
+    flush();
+    out += `<a class="ann-img" href="${esc(m[1])}" target="_blank" rel="noopener"><img src="${esc(m[1])}" alt="공지 그림" loading="lazy"></a>`;
+  });
+  flush();
+  return out;
+}
+
 function renderInfo() {
   const today = ymd(new Date());
   const soon = DATA.일정.filter(e => (e.종료일 || e.시작일) >= today).slice(0, 12);
@@ -1022,7 +1040,7 @@ function renderInfo() {
       const fresh = String(n.날짜 || '').slice(0, 10) >= weekAgo;
       return `<details class="ann">
       <summary>${fresh ? '<span class="ann-new">NEW</span>' : ''}<span class="ann-title">📢 ${esc(a.t)}</span><span class="ann-date">${shortDate(n.날짜)}</span><span class="ann-arrow"></span></summary>
-      ${a.b ? `<p class="ann-body">${esc(a.b)}</p>` : '<p class="ann-body" style="color:var(--sub)">본문 없음</p>'}
+      ${a.b ? annBody(a.b) : '<p class="ann-body" style="color:var(--sub)">본문 없음</p>'}
     </details>`;
     }).join('') : '<p class="empty">아직 안내가 없습니다.</p>';
   const events = soon.length ? `<ul class="list">${soon.map(e => `<li>
