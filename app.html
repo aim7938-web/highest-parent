@@ -103,6 +103,8 @@
   .day-head { font-weight: 800; font-size: 15px; color: var(--text); }
   .day-item { margin-top: 8px; padding-left: 10px; border-left: 3px solid var(--tint); }
   .day-item .meta .tag { margin-right: 2px; }
+  .absent-note { margin: 6px 0 2px; padding: 8px 10px; border-radius: 8px; background: #FCEEEF; border: 1px solid #F3C4C6; font-size: 13px; color: var(--text); }
+  .absent-note b { color: #D71920; }
   table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
   th, td { border-bottom: 1px solid var(--line); padding: 7px 6px; text-align: center; }
   th { color: var(--sub); font-size: 12.5px; font-weight: 600; }
@@ -589,10 +591,10 @@ function renderClass() {
   };
 
   // 지금 과제: 교재(교시)마다 가장 최근 수업 하나씩. 수업 탭에서 제일 먼저 보이게 맨 위에 둔다 (2026-10-22 원장님)
+  // 결석한 날도 넣는다 (2026-12-14 원장님: 결석이면 그 날 낸 과제를 학부모가 찾기 어려웠다)
   const current = [];
   const seen = {};
   DATA.수업.forEach(r => {   // 최신 날짜부터 온다
-    if (r.출결 === '결석') return;
     const key = r.교재 || r.반이름 || '';
     if (seen[key]) return;
     seen[key] = true;
@@ -610,6 +612,11 @@ function renderClass() {
     return out;
   };
   const who = r => [teacher(r), r.반이름 ? esc(r.반이름) : ''].filter(Boolean).join(' · ');
+  // 결석한 날: 사유와 함께 '그 날 낸 과제를 집에서 해 오도록' 안내
+  const absentNote = r => r.출결 !== '결석' ? '' : `<p class="absent-note"><b>결석</b>${r.사유 ? ` (${esc(r.사유)})` : ''} — ${
+    !show.과제내용 ? '수업에 빠진 날입니다.'
+    : r.과제내용 ? '수업에는 빠졌지만 이 날 낸 과제가 있습니다. 다음 수업 전까지 해 오도록 살펴 주세요.'
+    : '이 날 과제가 적혀 있지 않습니다. 궁금하시면 담당 선생님께 여쭤 주세요.'}</p>`;
 
   const now = `<section class="card now-card">
     <div class="card-head"><h3>지금 과제</h3><span class="count">교재마다 가장 최근 수업</span></div>
@@ -617,6 +624,7 @@ function renderClass() {
         <div class="day-head">${shortDate(g.날짜)} 수업</div>
         ${g.rows.map(r => `<div class="day-item">
           ${who(r) ? `<div class="meta">${who(r)}</div>` : ''}
+          ${absentNote(r)}
           ${kv(r)}
         </div>`).join('')}
       </div>`).join('') : '<p class="empty">아직 수업 기록이 없습니다.</p>'}
@@ -633,7 +641,8 @@ function renderClass() {
       ${g.rows.map(r => {
         return `<div class="day-item">
           <div class="meta"><span class="tag">${esc(r.출결 || '출석')}</span>${who(r) ? `<span>${who(r)}</span>` : ''}</div>
-          ${r.출결 === '결석' ? (r.사유 ? `<p class="state">사유: ${esc(r.사유)}</p>` : '') : kv(r)}
+          ${absentNote(r)}
+          ${kv(r)}
         </div>`;
       }).join('')}
     </li>`).join('')}</ul>` : '<p class="empty">아직 수업 기록이 없습니다.</p>';
