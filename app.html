@@ -283,6 +283,9 @@
   .uds-grid span { text-align: center; border-radius: 6px; padding: 3px 0; font-size: 11px; background: #E3F0EE; color: #1E5450; line-height: 1.15; }
   .uds-grid span i { display: block; font-style: normal; font-size: 13px; font-weight: 700; }
   .uds-grid span.x { background: #FCEEEF; color: #D71920; }
+  .uds-grid span small { display: block; font-size: 10px; color: #68736F; font-weight: 400; }
+  .uds-rx li .rt { display: inline-block; margin-left: 6px; font-size: 11.5px; color: #68736F; }
+  .uds-rx li .rt.hi { color: #D71920; font-weight: 700; }
   .uds h5 { margin: 14px 0 6px; font-size: 14px; color: #1E5450; }
   .uds-t { width: 100%; border-collapse: collapse; font-size: 13px; }
   .uds-t td { padding: 5px 4px; border-bottom: 1px solid #EEF3F2; vertical-align: middle; }
@@ -912,7 +915,7 @@ function udsAdvice(x) {
       <ul>${u.틀린.map(n => {
         const it = itOf(n);
         const point = String(it.학습 || '').trim();
-        return `<li><b>${n}번</b>${it.난이도 ? `<span class="lv">${udsEsc(it.난이도)}</span>` : ''}${it.메모 ? `<span class="q">${udsEsc(it.메모)}</span>` : ''}${point ? `<span class="p">→ ${udsEsc(point)}</span>` : ''}</li>`;
+        return `<li><b>${n}번</b>${it.난이도 ? `<span class="lv">${udsEsc(it.난이도)}</span>` : ''}${it.메모 ? `<span class="q">${udsEsc(it.메모)}</span>` : ''}${it.정답률 === '' || it.정답률 == null ? '' : `<span class="rt${it.정답률 >= 70 ? ' hi' : ''}">우리 학원 정답률 ${it.정답률}%${it.정답률 >= 70 ? ' · 친구들이 많이 맞힌 문항' : it.정답률 < 40 ? ' · 어려웠던 문항' : ''}</span>`}${point ? `<span class="p">→ ${udsEsc(point)}</span>` : ''}</li>`;
       }).join('')}</ul>
       ${tip ? `<dl>
         <dt>꼭 알아야 할 것</dt><dd>${udsEsc(tip.핵심)}</dd>
@@ -949,7 +952,8 @@ function udsPaper(x) {
   }
   const grid = `<div class="uds-grid" aria-label="문항별 정답">${x.문항.map(it => {
       const bad = wrong.has(Number(it.번호));
-      return `<span class="${bad ? 'x' : 'o'}" title="${udsEsc(it.단원)}${it.난이도 ? ` · ${udsEsc(it.난이도)}` : ''}">${udsEsc(it.번호)}<i>${bad ? '✕' : '○'}</i></span>`;
+      const rt = it.정답률 === '' || it.정답률 == null ? '' : `<small>${it.정답률}%</small>`;
+      return `<span class="${bad ? 'x' : 'o'}" title="${udsEsc(it.단원)}${it.난이도 ? ` · ${udsEsc(it.난이도)}` : ''}${rt ? ` · 우리 학원 정답률 ${it.정답률}%` : ''}">${udsEsc(it.번호)}<i>${bad ? '✕' : '○'}</i>${rt}</span>`;
     }).join('')}</div>`;
   const levels = t.levels.length ? `<h5>난이도별</h5><table class="uds-t">${t.levels.map(l => `<tr>
       <td>${udsEsc(l.난이도)}</td><td>${udsBar(l.맞음, l.문항)}${l.맞음} / ${l.문항}</td><td class="w">${l.틀린.length ? udsNums(l.틀린) : '–'}</td></tr>`).join('')}</table>` : '';
@@ -957,7 +961,8 @@ function udsPaper(x) {
       const weak = t.weak.includes(u);
       return `<tr${weak ? ' class="weak"' : ''}><td>${udsEsc(u.단원)}${weak ? '<em>다시 보기</em>' : ''}</td><td>${udsBar(u.맞음, u.문항)}${u.맞음} / ${u.문항}</td><td class="w">${u.틀린.length ? udsNums(u.틀린) : '–'}</td></tr>`;
     }).join('')}</table>`;
-  return `<section class="uds-paper">${head}${scoreBox}${grid}${levels}${units}
+  const rateNote = x.정답률인원 ? `<p class="uds-note">칸 아래 %는 이 시험지를 본 우리 학원 학생 ${x.정답률인원}명 중 그 문항을 맞힌 비율(정답률)입니다.</p>` : '';
+  return `<section class="uds-paper">${head}${scoreBox}${grid}${rateNote}${levels}${units}
     ${udsAdvice(x)}
     ${x.코멘트 ? udsComment(x) : ''}
   </section>`;
