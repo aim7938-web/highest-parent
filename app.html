@@ -78,6 +78,18 @@
   .pct-bar i.ok { background: #2C7A75; }
   .pct-bar i.half { background: #916D24; }
   .pct-avg { margin: 0 0 10px; font-size: 14px; }
+  /* 업다운 테스트 결과 (2026-12-23) */
+  .ud-decide { margin: 4px 0 10px; padding: 10px 12px; border-radius: 10px; background: var(--tint); color: var(--on-tint); font-size: 15px; }
+  .ud-decide b { font-size: 17px; }
+  .ud-exam { border-top: 1px solid var(--line, #DCE6E4); padding-top: 12px; margin-top: 12px; }
+  .ud-exam h4 { margin: 0 0 4px; font-size: 15px; }
+  .ud-exam .ud-kind { display: inline-block; margin-right: 6px; padding: 1px 8px; border-radius: 999px; background: #1E5450; color: #fff; font-size: 12px; }
+  .ud-score { display: flex; gap: 18px; align-items: baseline; margin: 6px 0; flex-wrap: wrap; }
+  .ud-score strong { font-size: 28px; color: #1E5450; }
+  .ud-wrong { color: #D71920; font-weight: 700; }
+  .ud-bar { display: inline-block; width: 70px; height: 8px; border-radius: 4px; background: #E3F0EE; vertical-align: middle; margin-right: 6px; overflow: hidden; }
+  .ud-bar > span { display: block; height: 100%; background: #2C7A75; }
+  .ud-weak td:first-child { color: #D71920; font-weight: 700; }
   .hw-warn { background: #FCEEEF; border: 2px solid #D71920; color: #D71920; }
   .hw-warn h3 { margin: 0 0 6px; font-size: 16px; color: #D71920; }
   .hw-warn ul { margin: 0; padding-left: 18px; color: var(--text); }
@@ -712,6 +724,7 @@ function renderEval() {
       <p class="report-body">${esc(r.내용)}</p>
     </section>`).join('');
   const cards = [
+    ...(DATA.업다운 || []).map(updownCard),
     scoreTable(only('현행'), '현행 테스트', '같은 학년 안에서의 등수'),
     scoreTable(only('선행'), '선행 테스트', '같은 반 안에서의 등수'),
   ];
@@ -729,6 +742,39 @@ function renderEval() {
   });
   $('main').innerHTML = reports + cards.join('') +
     `<p class="hint">모두 100점 만점입니다. 그 회차를 본 학생이 적을 때는 등수를 보여드리지 않습니다.</p>`;
+}
+
+// ── 업다운 테스트 결과 카드 (2026-12-23 원장님) ──
+// 회차마다 한 장: 반 결정 · 시험지(현행·선행)마다 점수 · 같은 시험지 평균 · 틀린 문항 · 단원별 결과 · 다시 볼 단원
+const UD_WEAK = 0.6;   // 단원에서 맞힌 비율이 이 아래면 '다시 볼 단원' (3문항 이상인 단원만)
+function updownCard(r) {
+  const [y, m] = String(r.회차).split('-');
+  const decide = r.결정 ? `<div class="ud-decide">반 결정 · <b>${esc(r.결정 === '상향' ? '상향 (윗반으로)' : r.결정 === '하향' ? '하향 (아랫반으로)' : r.결정 === '유지' ? '유지 (지금 반 그대로)' : r.결정)}</b></div>` : '';
+  const exam = x => {
+    const missed = x.점수 === '결시';
+    const weak = x.단원.filter(u => u.문항 >= 3 && u.맞음 / u.문항 < UD_WEAK);
+    const units = x.정오표 && x.단원.length ? `<div class="table-scroll"><table>
+        <thead><tr><th>단원</th><th>맞힌 문항</th><th>틀린 번호</th></tr></thead>
+        <tbody>${x.단원.map(u => `<tr${weak.includes(u) ? ' class="ud-weak"' : ''}><td class="unit">${esc(u.단원)}</td>
+          <td><span class="ud-bar" aria-hidden="true"><span style="width:${u.문항 ? Math.round(u.맞음 / u.문항 * 100) : 0}%"></span></span>${u.맞음} / ${u.문항}</td>
+          <td>${u.틀린.length ? u.틀린.map(n => `${n}번`).join(', ') : '–'}</td></tr>`).join('')}</tbody>
+      </table></div>
+      <p class="state">${weak.length ? `<b>다시 볼 단원</b> — ${weak.map(u => esc(u.단원)).join(' · ')}` : '크게 부족한 단원은 없습니다.'}</p>` : '';
+    return `<div class="ud-exam">
+      <h4>${x.구분 ? `<span class="ud-kind">${esc(x.구분)}</span>` : ''}${esc(x.시험이름)}</h4>
+      ${x.범위 ? `<p class="state">시험 범위 · ${esc(x.범위)}</p>` : ''}
+      <div class="ud-score">${missed ? '<strong>결시</strong>' : x.점수 !== '' ? `<strong>${esc(x.점수)}점</strong>` : '<span class="state">점수 정리 중</span>'}
+        ${!missed && x.평균 !== '' ? `<span class="state">같은 시험지 평균 ${esc(x.평균)}점</span>` : ''}</div>
+      ${!missed && x.정오표 ? `<p>${x.틀린.length ? `틀린 문항 <span class="ud-wrong">${x.틀린.map(n => `${n}번`).join(', ')}</span> (${x.문항수}문항 중 ${x.틀린.length}개)` : '<b>모두 맞혔습니다.</b>'}</p>` : ''}
+      ${!missed && !x.정오표 && x.점수 !== '' ? '<p class="state">문항별 결과는 선생님이 정리하는 대로 보입니다.</p>' : ''}
+      ${units}
+    </div>`;
+  };
+  return `<section class="card">
+    <div class="card-head"><h3>업다운 테스트<span class="count">${esc(y)}년 ${Number(m)}월${r.시행일 ? ` · ${esc(r.시행일)}` : ''}</span></h3></div>
+    ${decide}${r.시험.map(exam).join('')}
+    <p class="hint">점수는 100점으로 환산했습니다. 평균은 같은 시험지를 본 학생들의 평균입니다.</p>
+  </section>`;
 }
 
 function renderCounsel() {
