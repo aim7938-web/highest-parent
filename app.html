@@ -210,6 +210,18 @@
   .sp-lv.cho { background: #fff1d6; color: #9a5b00; } .sp-lv.all { background: #3a2a10; color: #ffc46b; }
   .sp-paid { display: inline-block; border-radius: 6px; padding: 0 6px; font-size: 12px; font-weight: 800; margin-left: 4px; }
   .sp-paid.y { background: #e3f4e6; color: #23763a; } .sp-paid.n { background: #FFF4E5; color: #8A4B00; }
+  /* 학원채점 신청 */
+  .gr-pick { border: 1px solid var(--line); border-radius: 10px; padding: 4px 12px; margin: 10px 0 0; }
+  .gr-pick legend { padding: 0 6px; font-size: 14px; font-weight: 700; }
+  .gr-pick label, .gr-agree { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 15px; }
+  .gr-pick input, .gr-agree input { width: 20px; height: 20px; flex: none; margin: 0; accent-color: var(--point); }
+  .gr-agree { margin-top: 10px; font-weight: 700; }
+  .gr-rules { margin: 8px 0 0; padding-left: 20px; font-size: 14.5px; line-height: 1.65; }
+  .gr-rules li { margin-top: 4px; }
+  .gr-row { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid var(--line); }
+  .gr-row > div { flex: 1; min-width: 0; }
+  .gr-row small { display: block; color: var(--sub); font-size: 13px; }
+  .gr-row .btn { min-height: 44px; white-space: nowrap; }
   /* 특강 탭 맨 위 시간표 (포스터 guide/winter_special_2027.html과 같은 내용, 2026-11-18 원장님) */
   .spt-card { background: #0b0f1a; color: #fff; border: 0; }
   .spt-card h3 { color: #fff; }
@@ -318,6 +330,17 @@
   .uds-cm { margin-top: 12px; border-left: 4px solid #916D24; background: #FFF8EC; border-radius: 8px; padding: 4px 12px 8px; }
   .uds-cm h5 { color: #916D24; }
   .uds-cm p { margin: 0; font-size: 14px; line-height: 1.6; }
+  .uds-sim { margin-top: 14px; border: 1px solid #DCE6E4; border-radius: 10px; padding: 4px 12px 10px; }
+  .uds-sim[hidden] { display: none; }
+  .uds-sim p { margin: 0 0 8px; font-size: 14px; line-height: 1.6; }
+  .uds-sim-b { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+  .uds-sim button, .uds-sim-go { display: inline-block; box-sizing: border-box; min-height: 44px; padding: 10px 14px; border: 1px solid #2C7A75; border-radius: 8px; background: #2C7A75; color: #fff; font: inherit; font-size: 14px; font-weight: 700; text-decoration: none; cursor: pointer; }
+  .uds-sim-b button { flex: 1 1 150px; }
+  .uds-sim button.sub { background: #fff; color: #1E5450; }
+  .uds-sim button:disabled { opacity: .55; cursor: default; }
+  .uds-sim-out:empty { display: none; }
+  .uds-sim-out .uds-sim-go { margin-top: 6px; }
+  @media print { .uds-sim { display: none; } }
   .uds-foot { margin: 0; padding: 10px 16px 14px; font-size: 12px; color: #68736F; }
   @media (max-width: 540px) { .uds-grid { grid-template-columns: repeat(6, 1fr); } .uds-big { min-width: 78px; height: 78px; } .uds-big strong { font-size: 25px; } }
 </style>
@@ -463,7 +486,8 @@ async function start() {
   // [특강] 탭: 2027 겨울특강 신청 기간 ~ 특강 끝날까지 (2026-11-18 원장님)
   $('tabSp').hidden = !DATA.특강 || DATA.특강 === 'hide';
   if ($('tabSp').hidden && tab === 'sp') tab = 'info';
-  document.querySelectorAll('.tabs [data-tab]').forEach(x => x.setAttribute('aria-selected', x.dataset.tab === tab));
+  if (tab === 'gr' && !DATA.학원채점) tab = 'info';
+  document.querySelectorAll('.tabs [data-tab]').forEach(x => x.setAttribute('aria-selected', x.dataset.tab === (tab === 'gr' ? 'info' : tab)));   // 학원채점은 [안내] 안의 화면
   render();
 }
 document.addEventListener('change', e => {
@@ -512,7 +536,7 @@ document.addEventListener('click', e => {
   const b = e.target.closest('[data-tab]');
   if (!b) return;
   tab = b.dataset.tab;
-  document.querySelectorAll('[data-tab]').forEach(x => x.setAttribute('aria-selected', x.dataset.tab === tab));
+  document.querySelectorAll('[data-tab]').forEach(x => x.setAttribute('aria-selected', x.dataset.tab === (tab === 'gr' ? 'info' : tab)));
   render();
   window.scrollTo(0, 0);
 });
@@ -523,6 +547,7 @@ function render() {
   if (tab === 'eval') return renderEval();
   if (tab === 'counsel') return renderCounsel();
   if (tab === 'sp') return renderSpecial();
+  if (tab === 'gr') return renderGrading();
   renderInfo();
 }
 
@@ -970,13 +995,167 @@ function udsPaper(x) {
   const rateNote = x.정답률인원 ? `<p class="uds-note">칸 아래 %는 이 시험지를 본 우리 학원 학생 ${x.정답률인원}명 중 그 문항을 맞힌 비율(정답률)입니다.</p>` : '';
   return `<section class="uds-paper">${head}${scoreBox}${grid}${rateNote}${levels}${units}
     ${udsAdvice(x)}
+    ${simBox(x)}
     ${x.코멘트 ? udsComment(x) : ''}
   </section>`;
 }
 function udsComment(x) {
   return `<div class="uds-cm"><h5>선생님 한마디</h5><p>${udsEsc(x.코멘트).replace(/\n/g, '<br>')}</p></div>`;
 }
+// ── 오답 유사문제 PDF (2026-12-24 원장님: 틀린 문항마다 유사문제 3개를 학부모가 내려받아 풀게) ──
+// 이 묶음도 Staff.html·Parent.html에 똑같이 둔다. 문제 그림은 공개 저장소 highest-parent의 similar/ (만드는 법: 유사문제 폴더).
+// 학생 이름은 이 기기에서 PDF를 만들 때만 들어가고 밖으로 나가지 않는다.
+const SIM_URL = 'https://aim7938-web.github.io/highest-parent/similar/';
+const SIM_PAPERS = {};   // 시험ID → 지금 화면에 그린 시험지
+let SIM_INDEX = null;
+function simIndex() {
+  if (!SIM_INDEX) SIM_INDEX = fetch(SIM_URL + 'index.json', { cache: 'no-cache' }).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+    .catch(e => { SIM_INDEX = null; throw e; });
+  return SIM_INDEX;
+}
+function simBox(x) { return x.시험ID && (x.틀린 || []).length ? `<div class="uds-sim" data-sim-box="${udsEsc(x.시험ID)}" hidden></div>` : ''; }
+function simSplit(x, e) {
+  const nos = (x.틀린 || []).map(Number).sort((a, b) => a - b);
+  return { ok: nos.filter(n => e.q[n]), wait: nos.filter(n => !e.q[n]) };
+}
+// 준비된 시험지에만 단추가 나온다
+function simFill() {
+  simIndex().then(idx => document.querySelectorAll('[data-sim-box]').forEach(box => {
+    const id = box.dataset.simBox, e = idx[id], x = SIM_PAPERS[id];
+    if (!e || !x || !box.hidden) return;
+    const s = simSplit(x, e);
+    if (!s.ok.length) return;
+    box.innerHTML = `<h5>오답 유사문제</h5>
+      <p>틀린 ${s.ok.length}문항마다 비슷한 문제 3개씩, 모두 ${s.ok.length * 3}문제입니다. 내려받아 인쇄해서 풀어 보세요.</p>
+      <div class="uds-sim-b"><button type="button" data-sim="q" data-sim-id="${udsEsc(id)}">문제지 받기 (PDF)</button><button type="button" class="sub" data-sim="a" data-sim-id="${udsEsc(id)}">정답·풀이 받기 (PDF)</button></div>
+      ${s.wait.length ? `<p class="uds-note">${udsNums(s.wait)}은 유사문제를 아직 준비하고 있습니다.</p>` : ''}
+      <p class="uds-sim-out" role="status"></p>`;
+    box.hidden = false;
+  })).catch(() => {});
+}
+function simImage(src) {
+  return new Promise((ok, no) => {
+    const im = new Image();
+    im.crossOrigin = 'anonymous';
+    im.onload = () => ok(im);
+    im.onerror = () => no(new Error('문제 그림을 받지 못했습니다'));
+    im.src = src;
+  });
+}
+// JPEG 쪽들을 A4 PDF 하나로 묶는다
+function simPdf(pages, w, h) {
+  const enc = new TextEncoder(), parts = [], at = [];
+  let len = 0;
+  const put = d => { const b = typeof d === 'string' ? enc.encode(d) : d; parts.push(b); len += b.length; };
+  const obj = (n, body) => { at[n] = len; put(`${n} 0 obj\n`); body(); put('\nendobj\n'); };
+  put('%PDF-1.4\n');
+  obj(1, () => put('<</Type/Catalog/Pages 2 0 R>>'));
+  obj(2, () => put(`<</Type/Pages/Count ${pages.length}/Kids[${pages.map((p, i) => `${3 + i * 3} 0 R`).join(' ')}]>>`));
+  pages.forEach((jpg, i) => {
+    const n = 3 + i * 3, draw = 'q 595.28 0 0 841.89 0 0 cm /I Do Q';
+    obj(n, () => put(`<</Type/Page/Parent 2 0 R/MediaBox[0 0 595.28 841.89]/Resources<</XObject<</I ${n + 1} 0 R>>>>/Contents ${n + 2} 0 R>>`));
+    obj(n + 1, () => { put(`<</Type/XObject/Subtype/Image/Width ${w}/Height ${h}/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length ${jpg.length}>>stream\n`); put(jpg); put('\nendstream'); });
+    obj(n + 2, () => put(`<</Length ${draw.length}>>stream\n${draw}\nendstream`));
+  });
+  const start = len, count = 3 + pages.length * 3;
+  put(`xref\n0 ${count}\n0000000000 65535 f \n`);
+  for (let n = 1; n < count; n++) put(`${String(at[n]).padStart(10, '0')} 00000 n \n`);
+  put(`trailer<</Size ${count}/Root 1 0 R>>\nstartxref\n${start}\n%%EOF`);
+  return new Blob(parts, { type: 'application/pdf' });
+}
+async function simMake(id, kind, say) {
+  const x = SIM_PAPERS[id], e = (await simIndex())[id], nos = simSplit(x, e).ok, ans = kind === 'a';
+  const W = 1654, H = 2339, M = 100, TOP = 190, END = H - 90, F = "'Apple SD Gothic Neo','Malgun Gothic','Noto Sans KR',sans-serif";
+  // 1) 쪽 나누기 — 문제지는 틀린 문항마다 새 쪽(풀이 자리), 정답은 이어 붙인다
+  const pages = [];
+  let page, y;
+  const fresh = () => { page = []; pages.push(page); y = TOP; };
+  const headH = 84;
+  if (ans) fresh();
+  nos.forEach(no => {
+    const hs = e.q[no], it = (x.문항 || []).find(q => Number(q.번호) === no) || {};
+    const title = { t: `${no}번`, s: [it.단원, it.난이도 ? `난이도 ${it.난이도}` : ''].filter(Boolean).join(' · ') };
+    if (ans) {
+      if (y + headH + hs[3] > END && y > TOP) fresh();
+      page.push(Object.assign({ y }, title)); y += headH;
+      page.push({ y, src: `${no}-a` }); y += hs[3] + 44;
+      return;
+    }
+    const groups = [[]];   // 문제마다 풀이 자리를 적어도 140px 남긴다
+    let used = headH;
+    hs.slice(0, 3).forEach((h, i) => {
+      if (groups[groups.length - 1].length && used + h + 140 > END - TOP) { groups.push([]); used = headH; }
+      groups[groups.length - 1].push([i + 1, h]); used += h + 140;
+    });
+    groups.forEach((g, gi) => {
+      fresh();
+      page.push(Object.assign({ y }, title, gi ? { t: `${no}번 (이어서)` } : {})); y += headH;
+      const gap = (END - y - g.reduce((s, p) => s + p[1], 0)) / g.length;
+      g.forEach(([i, h]) => { page.push({ y: Math.round(y), src: `${no}-${i}` }); y += h + gap; });
+    });
+  });
+  // 2) 그려서 JPEG로
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const c = cv.getContext('2d'), out = [];
+  const fit = (s, max) => { if (c.measureText(s).width <= max) return s; while (s && c.measureText(s + '…').width > max) s = s.slice(0, -1); return s + '…'; };
+  for (let i = 0; i < pages.length; i++) {
+    say(`만드는 중… ${i + 1} / ${pages.length}쪽`);
+    const ims = await Promise.all(pages[i].map(p => (p.src ? simImage(`${SIM_URL}${e.d}/${p.src}.png`) : null)));
+    c.fillStyle = '#fff'; c.fillRect(0, 0, W, H);
+    c.textBaseline = 'alphabetic';
+    c.fillStyle = '#1E5450'; c.font = `700 34px ${F}`; c.textAlign = 'left';
+    c.fillText(ans ? '하이스트 오답 유사문제 · 정답과 풀이' : '하이스트 오답 유사문제', M, 98);
+    c.fillStyle = '#27302F'; c.textAlign = 'right'; c.font = `700 32px ${F}`; c.fillText(x._이름 || '', W - M, 98);
+    c.fillStyle = '#68736F'; c.textAlign = 'left'; c.font = `26px ${F}`; c.fillText(fit(`${x.구분 ? `[${x.구분}] ` : ''}${x.시험이름 || ''}`, W - M * 2), M, 140);
+    c.fillStyle = '#1E5450'; c.fillRect(M, 158, W - M * 2, 3);
+    pages[i].forEach((p, k) => {
+      if (ims[k]) { c.drawImage(ims[k], M, p.y); return; }
+      c.fillStyle = '#E3F0EE'; c.fillRect(M, p.y, W - M * 2, 58);
+      c.fillStyle = '#1E5450'; c.textAlign = 'left'; c.font = `700 32px ${F}`; c.fillText(p.t, M + 18, p.y + 41);
+      const tw = c.measureText(p.t).width; c.font = `26px ${F}`; c.fillText(fit(p.s, W - M * 2 - tw - 60), M + 38 + tw, p.y + 40);
+    });
+    c.fillStyle = '#68736F'; c.textAlign = 'center'; c.font = `24px ${F}`; c.fillText(`${i + 1} / ${pages.length}`, W / 2, H - 42);
+    const blob = await new Promise(ok => cv.toBlob(ok, 'image/jpeg', .85));
+    if (!blob) throw new Error('이 기기에서 PDF를 만들지 못했습니다');
+    out.push(new Uint8Array(await blob.arrayBuffer()));
+  }
+  cv.width = cv.height = 0;
+  const name = `${x._이름 || '하이스트'} ${String(x.시험이름 || '업다운').replace(/[\\/:*?"<>|]/g, ' ')} ${ans ? '유사문제 정답·풀이' : '오답 유사문제'}.pdf`;
+  return { file: new File([simPdf(out, W, H)], name, { type: 'application/pdf' }), name, n: out.length };
+}
+document.addEventListener('click', async ev => {
+  const b = ev.target.closest && ev.target.closest('[data-sim]');
+  if (!b) return;
+  const box = b.closest('.uds-sim'), out = box.querySelector('.uds-sim-out'), all = box.querySelectorAll('[data-sim]');
+  all.forEach(t => { t.disabled = true; });
+  out.textContent = '만드는 중…';
+  try {
+    const r = await simMake(b.dataset.simId, b.dataset.sim, t => { out.textContent = t; });
+    const ua = navigator.userAgent, ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+    const phone = ios || /Android/.test(ua);
+    const url = URL.createObjectURL(r.file);
+    out.innerHTML = `<b>${udsEsc(r.name)}</b> (${r.n}쪽) `;
+    const a = document.createElement('a');
+    a.href = url; a.download = r.name; a.textContent = '저장하기'; a.className = 'uds-sim-go';
+    let share = false;
+    try { share = phone && !!navigator.canShare && navigator.canShare({ files: [r.file] }); } catch (e) {}
+    if (share) {
+      const s = document.createElement('button');
+      s.type = 'button'; s.className = 'uds-sim-go'; s.textContent = '저장·인쇄·보내기';
+      s.addEventListener('click', () => navigator.share({ files: [r.file] }).catch(() => {}));
+      out.append(s, ' ');
+    }
+    if (!(ios && share)) out.append(a);
+    if (!phone) a.click();   // PC는 바로 내려받는다. 휴대폰은 단추를 한 번 더 눌러야 막히지 않는다
+    if (/KAKAOTALK/i.test(ua)) out.insertAdjacentHTML('beforeend', '<br>카카오톡 안에서는 저장이 안 될 수 있습니다. 안 되면 화면의 메뉴에서 [다른 브라우저로 열기]를 눌러 주세요.');
+  } catch (err) {
+    out.textContent = `만들지 못했습니다. 인터넷 연결을 확인하고 다시 눌러 주세요. (${(err && err.message) || err})`;
+  }
+  all.forEach(t => { t.disabled = false; });
+});
 function udsSheetHtml(r) {
+  (r.시험 || []).forEach(x => { if (x.시험ID) SIM_PAPERS[x.시험ID] = Object.assign({ _이름: r.이름 || '' }, x); });
+  setTimeout(simFill, 0);
   const [y, m] = String(r.회차 || '').split('-');
   const d = String(r.결정 || '').trim();
   const decide = d ? `<div class="uds-decide">반 결정 · <b>${udsEsc(d === '상향' ? '상향 (윗반으로)' : d === '하향' ? '하향 (아랫반으로)' : d === '유지' ? '유지 (지금 반 그대로)' : d)}</b></div>` : '';
@@ -1201,6 +1380,94 @@ document.addEventListener('click', async e => {
   spDraw();
 });
 
+// ── 학원채점 신청 (2026-12-24 원장님, 서버 parent/Grading.js) ──
+// 초5까지 가정채점이 원칙 → 어려우면 달마다 신청, 원장님이 10명 이내로 선정. 탭 줄이 꽉 차서 [안내] 카드로 들어간다.
+// 규칙은 가정통신문(guide/home_grading_2027.html)과 같게 둔다
+const GR_RULES = [
+  '선정된 학생은 수업 날마다 <b>반드시 수업 시작 20분 전까지</b> 등원해 채점을 받습니다.',
+  '과제를 모두 해 와야 합니다. 다 해 오지 못한 날은 학원에 남아서 마칩니다.',
+  '남는 날은 <b>차량 지원이 되지 않으니</b> 하원은 가정에서 맡아 주셔야 합니다.',
+  '<b>한 달에 3회 이상</b> 과제를 해 오지 않으면, 그달은 채점과 과제 모두 가정에서 하는 것으로 바뀝니다.',
+  '매월 신청을 받아 <b>10명 이내</b>로 선정합니다. 다음 달에도 원하시면 다시 신청해 주세요.',
+  '신청이 10명을 넘으면 <b>가정에서 채점하기 어려운 사정과 20분 전 등원이 되는지</b>를 보고 선정합니다.',
+  '2027년 1~2월은 비용이 없습니다. 3월부터는 비용이 발생할 수 있으며, 그 경우 미리 안내해 드립니다.',
+];
+// 달마다 신청 마감 안내 글 (없는 달은 안 보임. 마감이 지나도 신청 자체를 막지는 않는다)
+const GR_UNTIL = { '2027-01': '12월 30일(수)까지 신청 · 12월 31일(목)에 결과 안내' };
+const GR_SAY = {
+  신청: ['선정 전', '학원에서 확인한 뒤 결과를 알려 드립니다.'],
+  선정: ['선정됨', '수업 날마다 수업 시작 20분 전까지 등원해 주세요.'],
+  미선정: ['선정되지 않음', '이 달은 가정에서 채점해 주세요. 다음 달에 다시 신청하실 수 있습니다.'],
+  종료: ['가정채점으로 변경', '이 달은 채점과 과제를 모두 가정에서 해 주세요.'],
+};
+const grMonth = m => `${Number(m.slice(0, 4))}년 ${Number(m.slice(5, 7))}월`;
+const grLive = () => DATA.학원채점.신청.filter(r => r.상태 !== '취소').sort((a, b) => a.달.localeCompare(b.달));
+const grFree = () => DATA.학원채점.달.filter(m => !grLive().some(r => r.달 === m));
+function grHome() {
+  if (!DATA.학원채점) return '';
+  const live = grLive();
+  return `<section class="card">
+    <div class="card-head"><h3>학원채점 신청</h3></div>
+    ${live.length ? live.map(r => `<p><b>${grMonth(r.달)}</b> · ${GR_SAY[r.상태][0]}</p>`).join('')
+      : '<p>과제 채점은 가정채점이 원칙입니다. 가정에서 채점이 어려우시면 학원채점을 신청해 주세요.</p>'}
+    <div class="field"><button type="button" class="btn${live.length ? '' : ' primary'}" data-tab="gr">${live.length ? '신청 내용 보기' : '학원채점 신청하기'}</button></div>
+  </section>`;
+}
+function renderGrading() {
+  const live = grLive(), free = grFree();
+  $('main').innerHTML = `
+    <div class="field"><button type="button" class="btn" data-tab="info">← 안내로 돌아가기</button></div>
+    ${live.length ? `<section class="card">
+      <div class="card-head"><h3>신청 내역</h3></div>
+      ${live.map(r => `<div class="gr-row"><div><b>${grMonth(r.달)} · ${GR_SAY[r.상태][0]}</b>
+        <small>${GR_SAY[r.상태][1]}</small><small>${esc(r.신청일시)} 신청</small></div>
+        ${r.상태 === '신청' || r.상태 === '선정' ? `<button type="button" class="btn" data-gr-off="${esc(r.달)}">신청 취소</button>` : ''}</div>`).join('')}
+    </section>` : ''}
+    <section class="card">
+      <div class="card-head"><h3>학원채점 안내</h3></div>
+      <ul class="gr-rules">${GR_RULES.map(t => `<li>${t}</li>`).join('')}</ul>
+    </section>
+    ${free.length ? `<form class="card" id="grForm">
+      <div class="card-head"><h3>신청하기 <span class="count">${esc(DATA.학생.이름)} 학생</span></h3></div>
+      <fieldset class="gr-pick"><legend>신청하는 달</legend>
+        ${free.map((m, i) => `<label><input type="radio" name="grMonth" value="${m}"${i ? '' : ' checked'}><span>${grMonth(m)}${GR_UNTIL[m] ? `<br><small>${GR_UNTIL[m]}</small>` : ''}</span></label>`).join('')}</fieldset>
+      <fieldset class="gr-pick"><legend>수업 시작 20분 전 등원</legend>
+        <label><input type="radio" name="grCome" value="가능">할 수 있습니다</label>
+        <label><input type="radio" name="grCome" value="어려움">어렵습니다</label></fieldset>
+      <label class="field"><span>가정채점이 어려운 사정 · 전할 말</span><textarea id="grMemo" maxlength="300" placeholder="예: 맞벌이라 평일 저녁에 채점하기가 어렵습니다."></textarea></label>
+      <label class="gr-agree"><input type="checkbox" id="grAgree">위 안내를 모두 확인했고 동의합니다</label>
+      <div class="field"><button type="submit" class="btn primary">학원채점 신청</button></div>
+    </form>` : ''}`;
+}
+document.addEventListener('submit', async e => {
+  if (e.target.id !== 'grForm') return;
+  e.preventDefault();
+  const f = e.target, b = f.querySelector('[type="submit"]');
+  const come = f.querySelector('[name="grCome"]:checked'), memo = $('grMemo').value.trim();
+  if (!come) return toast('수업 20분 전 등원이 되는지 골라 주세요');
+  if (!memo) { $('grMemo').focus(); return toast('가정채점이 어려운 사정을 적어 주세요'); }   // 10명이 넘으면 사정을 보고 선정하므로 꼭 받는다
+  if (!$('grAgree').checked) return toast('안내를 확인하고 동의에 체크해 주세요');
+  b.disabled = true; b.textContent = '신청하는 중…';
+  try {
+    DATA.학원채점 = await server('gradingApply', ME.token, { 달: f.querySelector('[name="grMonth"]:checked').value, 등원: come.value, 메모: memo, 동의: true }, KID);
+    toast('학원채점을 신청했습니다');
+    if (tab === 'gr') { renderGrading(); window.scrollTo(0, 0); }
+  } catch (err) {
+    toast(err && err.message ? err.message : '신청하지 못했습니다');
+    b.disabled = false; b.textContent = '학원채점 신청';
+  }
+});
+document.addEventListener('click', async e => {
+  const b = e.target.closest('[data-gr-off]');
+  if (!b || !confirm(`${grMonth(b.dataset.grOff)} 학원채점 신청을 취소할까요?`)) return;
+  b.disabled = true;
+  try {
+    DATA.학원채점 = await server('gradingCancel', ME.token, b.dataset.grOff, KID);
+    toast('신청을 취소했습니다');
+    if (tab === 'gr') { if (DATA.학원채점) renderGrading(); else { tab = 'info'; render(); } }
+  } catch (err) { b.disabled = false; toast(err && err.message ? err.message : '취소하지 못했습니다'); }
+});
+
 // 달력에서 보고 있는 달과 고른 날
 let calMonth = ymd(new Date()).slice(0, 7);
 let calDay = ymd(new Date());
@@ -1322,7 +1589,7 @@ function renderInfo() {
       <div class="card-head"><h3>📢 학원 공지<span class="count">제목을 누르면 내용이 보입니다</span></h3></div>
       ${notices}
     </section>
-    ${spHome()}${hwWarn()}
+    ${spHome()}${grHome()}${hwWarn()}
     ${hwCareNote()}
     ${calendarCard()}
     <section class="card">
